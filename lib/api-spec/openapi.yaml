@@ -3,13 +3,34 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: BookFlow - Multi-tenant SaaS for service businesses
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: Auth
+    description: Browser and mobile authentication endpoints.
+  - name: Users
+    description: User profile and onboarding
+  - name: Businesses
+    description: Business management
+  - name: Services
+    description: Services offered by businesses
+  - name: Products
+    description: Products sold by businesses
+  - name: Appointments
+    description: Appointment booking and management
+  - name: Reviews
+    description: Client reviews for businesses
+  - name: Messages
+    description: Chat between clients and business owners
+  - name: Analytics
+    description: Business analytics and revenue
+  - name: Admin
+    description: Admin portal management
+
 paths:
   /healthz:
     get:
@@ -24,7 +45,806 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  # Auth endpoints (Replit Auth)
+  /auth/user:
+    get:
+      tags: [Auth]
+      operationId: getCurrentAuthUser
+      summary: Get the currently authenticated user
+      parameters:
+        - $ref: '#/components/parameters/AuthorizationSessionHeader'
+        - $ref: '#/components/parameters/SessionCookie'
+      responses:
+        '200':
+          description: Auth status resolved successfully.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthUserEnvelope'
+  /login:
+    get:
+      tags: [Auth]
+      operationId: beginBrowserLogin
+      summary: Start the browser OIDC login flow
+      parameters:
+        - name: returnTo
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        '302':
+          description: Redirect to the OIDC authorization endpoint.
+  /callback:
+    get:
+      tags: [Auth]
+      operationId: handleBrowserLoginCallback
+      summary: Complete the browser OIDC login flow
+      parameters:
+        - name: code
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: state
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: iss
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uri
+      responses:
+        '302':
+          description: Redirect to the returnTo path on success or /api/login on failure.
+  /logout:
+    get:
+      tags: [Auth]
+      operationId: logoutBrowserSession
+      summary: Clear the session and begin OIDC logout
+      parameters:
+        - $ref: '#/components/parameters/AuthorizationSessionHeader'
+        - $ref: '#/components/parameters/SessionCookie'
+      responses:
+        '302':
+          description: Redirect to the OIDC provider logout URL.
+
+  # User profile
+  /users/me:
+    get:
+      tags: [Users]
+      operationId: getMyProfile
+      summary: Get the current user's profile
+      responses:
+        '200':
+          description: User profile
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfile'
+        '401':
+          description: Not authenticated
+    patch:
+      tags: [Users]
+      operationId: updateMyProfile
+      summary: Update the current user's profile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserProfileUpdate'
+      responses:
+        '200':
+          description: Updated profile
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfile'
+
+  /users/me/role:
+    post:
+      tags: [Users]
+      operationId: setMyRole
+      summary: Set user role on onboarding
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RoleSelection'
+      responses:
+        '200':
+          description: Role set
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfile'
+
+  # Businesses
+  /businesses:
+    get:
+      tags: [Businesses]
+      operationId: listBusinesses
+      summary: List all active businesses (for clients to browse)
+      parameters:
+        - name: category
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        '200':
+          description: List of businesses
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Business'
+
+  /businesses/me:
+    get:
+      tags: [Businesses]
+      operationId: getMyBusiness
+      summary: Get the current owner's business
+      responses:
+        '200':
+          description: Business details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Business'
+        '404':
+          description: No business found
+    post:
+      tags: [Businesses]
+      operationId: createMyBusiness
+      summary: Create a new business for the current owner
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BusinessInput'
+      responses:
+        '201':
+          description: Business created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Business'
+    patch:
+      tags: [Businesses]
+      operationId: updateMyBusiness
+      summary: Update the current owner's business profile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BusinessUpdate'
+      responses:
+        '200':
+          description: Updated business
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Business'
+
+  /businesses/{businessId}:
+    get:
+      tags: [Businesses]
+      operationId: getBusinessById
+      summary: Get a business by ID (public booking page)
+      parameters:
+        - name: businessId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Business details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Business'
+        '404':
+          description: Business not found
+
+  /businesses/me/share-link:
+    get:
+      tags: [Businesses]
+      operationId: getMyShareLink
+      summary: Get the shareable booking link for the owner's business
+      responses:
+        '200':
+          description: Share link
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShareLink'
+
+  # Services
+  /businesses/{businessId}/services:
+    get:
+      tags: [Services]
+      operationId: listBusinessServices
+      summary: List all services for a business
+      parameters:
+        - name: businessId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: List of services
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Service'
+
+  /services:
+    post:
+      tags: [Services]
+      operationId: createService
+      summary: Add a new service to the owner's business
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ServiceInput'
+      responses:
+        '201':
+          description: Service created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Service'
+
+  /services/{serviceId}:
+    patch:
+      tags: [Services]
+      operationId: updateService
+      summary: Update a service
+      parameters:
+        - name: serviceId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ServiceUpdate'
+      responses:
+        '200':
+          description: Updated service
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Service'
+    delete:
+      tags: [Services]
+      operationId: deleteService
+      summary: Delete a service
+      parameters:
+        - name: serviceId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+
+  # Products
+  /businesses/{businessId}/products:
+    get:
+      tags: [Products]
+      operationId: listBusinessProducts
+      summary: List all products for a business
+      parameters:
+        - name: businessId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: List of products
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Product'
+
+  /products:
+    post:
+      tags: [Products]
+      operationId: createProduct
+      summary: Add a new product to the owner's business
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProductInput'
+      responses:
+        '201':
+          description: Product created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Product'
+
+  /products/{productId}:
+    patch:
+      tags: [Products]
+      operationId: updateProduct
+      summary: Update a product
+      parameters:
+        - name: productId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProductUpdate'
+      responses:
+        '200':
+          description: Updated product
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Product'
+    delete:
+      tags: [Products]
+      operationId: deleteProduct
+      summary: Delete a product
+      parameters:
+        - name: productId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+
+  /products/{productId}/stock:
+    patch:
+      tags: [Products]
+      operationId: toggleProductStock
+      summary: Toggle a product's in-stock status
+      parameters:
+        - name: productId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StockToggle'
+      responses:
+        '200':
+          description: Updated product
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Product'
+
+  # Appointments
+  /appointments:
+    get:
+      tags: [Appointments]
+      operationId: listMyAppointments
+      summary: List appointments for the current user (client or owner)
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [pending, confirmed, completed, cancelled]
+      responses:
+        '200':
+          description: List of appointments
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Appointment'
+    post:
+      tags: [Appointments]
+      operationId: bookAppointment
+      summary: Book an appointment (client)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AppointmentInput'
+      responses:
+        '201':
+          description: Appointment booked
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Appointment'
+
+  /appointments/{appointmentId}:
+    get:
+      tags: [Appointments]
+      operationId: getAppointment
+      summary: Get appointment details
+      parameters:
+        - name: appointmentId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Appointment details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Appointment'
+    patch:
+      tags: [Appointments]
+      operationId: updateAppointmentStatus
+      summary: Update appointment status (owner confirms/completes/cancels)
+      parameters:
+        - name: appointmentId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AppointmentStatusUpdate'
+      responses:
+        '200':
+          description: Updated appointment
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Appointment'
+
+  /businesses/{businessId}/appointments:
+    get:
+      tags: [Appointments]
+      operationId: listBusinessAppointments
+      summary: List all appointments for a business (owner view)
+      parameters:
+        - name: businessId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: List of appointments
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Appointment'
+
+  /slots:
+    get:
+      tags: [Appointments]
+      operationId: getAvailableSlots
+      summary: Get available booking time slots for a business
+      parameters:
+        - name: businessId
+          in: query
+          required: true
+          schema:
+            type: integer
+        - name: date
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: serviceId
+          in: query
+          required: false
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Available time slots
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TimeSlot'
+
+  # Reviews
+  /businesses/{businessId}/reviews:
+    get:
+      tags: [Reviews]
+      operationId: listBusinessReviews
+      summary: Get all reviews for a business
+      parameters:
+        - name: businessId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: List of reviews
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Review'
+    post:
+      tags: [Reviews]
+      operationId: createReview
+      summary: Submit a review for a business
+      parameters:
+        - name: businessId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewInput'
+      responses:
+        '201':
+          description: Review submitted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Review'
+
+  # Messages / Chat
+  /conversations:
+    get:
+      tags: [Messages]
+      operationId: listConversations
+      summary: List all conversations for the current user
+      responses:
+        '200':
+          description: List of conversations
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Conversation'
+
+  /conversations/{businessId}/messages:
+    get:
+      tags: [Messages]
+      operationId: getConversationMessages
+      summary: Get messages in a conversation with a business
+      parameters:
+        - name: businessId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: List of messages
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Message'
+    post:
+      tags: [Messages]
+      operationId: sendMessage
+      summary: Send a message in a conversation
+      parameters:
+        - name: businessId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MessageInput'
+      responses:
+        '201':
+          description: Message sent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+
+  # Analytics
+  /businesses/me/analytics:
+    get:
+      tags: [Analytics]
+      operationId: getMyAnalytics
+      summary: Get analytics and revenue data for the current owner's business
+      parameters:
+        - name: period
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [today, week, month]
+      responses:
+        '200':
+          description: Analytics data
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Analytics'
+
+  # Subscription
+  /subscription:
+    get:
+      tags: [Businesses]
+      operationId: getMySubscription
+      summary: Get the current owner's subscription status
+      responses:
+        '200':
+          description: Subscription status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Subscription'
+
+  /subscription/activate:
+    post:
+      tags: [Businesses]
+      operationId: activateSubscription
+      summary: Mark subscription as paid (owner self-reports payment)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubscriptionActivation'
+      responses:
+        '200':
+          description: Subscription updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Subscription'
+
+  # Admin endpoints
+  /admin/businesses:
+    get:
+      tags: [Admin]
+      operationId: adminListBusinesses
+      summary: Admin - list all registered businesses
+      responses:
+        '200':
+          description: All businesses with subscription status
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AdminBusiness'
+
+  /admin/businesses/{businessId}/subscription:
+    patch:
+      tags: [Admin]
+      operationId: adminToggleSubscription
+      summary: Admin - revoke or restore a business subscription
+      parameters:
+        - name: businessId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminSubscriptionToggle'
+      responses:
+        '200':
+          description: Subscription updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminBusiness'
+
+  /admin/businesses/{businessId}:
+    delete:
+      tags: [Admin]
+      operationId: adminDeleteBusiness
+      summary: Admin - permanently remove a business from the platform
+      parameters:
+        - name: businessId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Business removed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+
+  /admin/stats:
+    get:
+      tags: [Admin]
+      operationId: getAdminStats
+      summary: Admin - platform-wide statistics
+      responses:
+        '200':
+          description: Platform stats
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminStats'
+
 components:
+  parameters:
+    AuthorizationSessionHeader:
+      name: Authorization
+      in: header
+      required: false
+      description: Opaque session token — `Bearer <sid>`.
+      schema:
+        type: string
+    SessionCookie:
+      name: sid
+      in: cookie
+      required: false
+      description: Browser session cookie.
+      schema:
+        type: string
+
   schemas:
     HealthStatus:
       type: object
@@ -34,3 +854,551 @@ components:
       required:
         - status
 
+    SuccessResponse:
+      type: object
+      required: [success]
+      properties:
+        success:
+          type: boolean
+
+    # Auth schemas
+    AuthUser:
+      type: object
+      required: [id, email, firstName, lastName, profileImageUrl]
+      properties:
+        id:
+          type: string
+        email:
+          type: ["string", "null"]
+          format: email
+        firstName:
+          type: ["string", "null"]
+        lastName:
+          type: ["string", "null"]
+        profileImageUrl:
+          type: ["string", "null"]
+    AuthUserEnvelope:
+      type: object
+      required: [user]
+      properties:
+        user:
+          oneOf:
+            - $ref: '#/components/schemas/AuthUser'
+            - type: 'null'
+
+    # User profile
+    UserProfile:
+      type: object
+      required: [id, replitUserId, role, createdAt]
+      properties:
+        id:
+          type: integer
+        replitUserId:
+          type: string
+        role:
+          type: ["string", "null"]
+          enum: [admin, business_owner, client, null]
+        firstName:
+          type: ["string", "null"]
+        lastName:
+          type: ["string", "null"]
+        email:
+          type: ["string", "null"]
+        profileImageUrl:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+        businessId:
+          type: ["integer", "null"]
+
+    UserProfileUpdate:
+      type: object
+      properties:
+        firstName:
+          type: string
+        lastName:
+          type: string
+        email:
+          type: string
+
+    RoleSelection:
+      type: object
+      required: [role]
+      properties:
+        role:
+          type: string
+          enum: [business_owner, client]
+        businessId:
+          type: ["integer", "null"]
+          description: Business to associate with if role is client
+
+    # Business
+    Business:
+      type: object
+      required: [id, name, ownerId, category, createdAt]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        ownerId:
+          type: integer
+        category:
+          type: string
+        description:
+          type: ["string", "null"]
+        phone:
+          type: ["string", "null"]
+        address:
+          type: ["string", "null"]
+        openTime:
+          type: ["string", "null"]
+        closeTime:
+          type: ["string", "null"]
+        imageUrl:
+          type: ["string", "null"]
+        subscriptionStatus:
+          type: string
+          enum: [trial, active, expired, revoked]
+        trialEndsAt:
+          type: ["string", "null"]
+          format: date-time
+        averageRating:
+          type: ["number", "null"]
+        totalReviews:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+
+    BusinessInput:
+      type: object
+      required: [name, category]
+      properties:
+        name:
+          type: string
+          minLength: 1
+        category:
+          type: string
+        description:
+          type: string
+        phone:
+          type: string
+        address:
+          type: string
+        openTime:
+          type: string
+        closeTime:
+          type: string
+        imageUrl:
+          type: string
+
+    BusinessUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+        category:
+          type: string
+        description:
+          type: string
+        phone:
+          type: string
+        address:
+          type: string
+        openTime:
+          type: string
+        closeTime:
+          type: string
+        imageUrl:
+          type: string
+
+    ShareLink:
+      type: object
+      required: [url]
+      properties:
+        url:
+          type: string
+
+    # Service
+    Service:
+      type: object
+      required: [id, businessId, name, price, durationMinutes, createdAt]
+      properties:
+        id:
+          type: integer
+        businessId:
+          type: integer
+        name:
+          type: string
+        description:
+          type: ["string", "null"]
+        price:
+          type: number
+        durationMinutes:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+
+    ServiceInput:
+      type: object
+      required: [name, price, durationMinutes]
+      properties:
+        name:
+          type: string
+          minLength: 1
+        description:
+          type: string
+        price:
+          type: number
+          minimum: 0
+        durationMinutes:
+          type: integer
+          minimum: 1
+
+    ServiceUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        price:
+          type: number
+        durationMinutes:
+          type: integer
+
+    # Product
+    Product:
+      type: object
+      required: [id, businessId, name, price, inStock, createdAt]
+      properties:
+        id:
+          type: integer
+        businessId:
+          type: integer
+        name:
+          type: string
+        description:
+          type: ["string", "null"]
+        price:
+          type: number
+        imageUrl:
+          type: ["string", "null"]
+        inStock:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+
+    ProductInput:
+      type: object
+      required: [name, price]
+      properties:
+        name:
+          type: string
+          minLength: 1
+        description:
+          type: string
+        price:
+          type: number
+          minimum: 0
+        imageUrl:
+          type: string
+
+    ProductUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        price:
+          type: number
+        imageUrl:
+          type: string
+
+    StockToggle:
+      type: object
+      required: [inStock]
+      properties:
+        inStock:
+          type: boolean
+
+    # Appointment
+    Appointment:
+      type: object
+      required: [id, businessId, clientId, serviceId, date, startTime, status, createdAt]
+      properties:
+        id:
+          type: integer
+        businessId:
+          type: integer
+        clientId:
+          type: integer
+        serviceId:
+          type: integer
+        date:
+          type: string
+          format: date
+        startTime:
+          type: string
+        endTime:
+          type: ["string", "null"]
+        status:
+          type: string
+          enum: [pending, confirmed, completed, cancelled]
+        notes:
+          type: ["string", "null"]
+        serviceName:
+          type: ["string", "null"]
+        servicePrice:
+          type: ["number", "null"]
+        clientName:
+          type: ["string", "null"]
+        businessName:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+
+    AppointmentInput:
+      type: object
+      required: [businessId, serviceId, date, startTime]
+      properties:
+        businessId:
+          type: integer
+        serviceId:
+          type: integer
+        date:
+          type: string
+          format: date
+        startTime:
+          type: string
+        notes:
+          type: string
+
+    AppointmentStatusUpdate:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [pending, confirmed, completed, cancelled]
+
+    TimeSlot:
+      type: object
+      required: [time, available]
+      properties:
+        time:
+          type: string
+        available:
+          type: boolean
+
+    # Review
+    Review:
+      type: object
+      required: [id, businessId, clientId, rating, createdAt]
+      properties:
+        id:
+          type: integer
+        businessId:
+          type: integer
+        clientId:
+          type: integer
+        rating:
+          type: integer
+          minimum: 1
+          maximum: 5
+        comment:
+          type: ["string", "null"]
+        clientName:
+          type: ["string", "null"]
+        clientImageUrl:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+
+    ReviewInput:
+      type: object
+      required: [rating]
+      properties:
+        rating:
+          type: integer
+          minimum: 1
+          maximum: 5
+        comment:
+          type: string
+        appointmentId:
+          type: integer
+
+    # Messages
+    Conversation:
+      type: object
+      required: [businessId, lastMessageAt]
+      properties:
+        businessId:
+          type: integer
+        businessName:
+          type: ["string", "null"]
+        businessImageUrl:
+          type: ["string", "null"]
+        clientId:
+          type: ["integer", "null"]
+        clientName:
+          type: ["string", "null"]
+        lastMessage:
+          type: ["string", "null"]
+        lastMessageAt:
+          type: string
+          format: date-time
+        unreadCount:
+          type: integer
+
+    Message:
+      type: object
+      required: [id, businessId, senderId, content, createdAt]
+      properties:
+        id:
+          type: integer
+        businessId:
+          type: integer
+        senderId:
+          type: integer
+        senderName:
+          type: ["string", "null"]
+        senderImageUrl:
+          type: ["string", "null"]
+        content:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+
+    MessageInput:
+      type: object
+      required: [content]
+      properties:
+        content:
+          type: string
+          minLength: 1
+
+    # Analytics
+    Analytics:
+      type: object
+      required: [todayRevenue, totalRevenue, totalAppointments, completedAppointments, pendingAppointments, dailyRevenue]
+      properties:
+        todayRevenue:
+          type: number
+        totalRevenue:
+          type: number
+        totalAppointments:
+          type: integer
+        completedAppointments:
+          type: integer
+        pendingAppointments:
+          type: integer
+        cancelledAppointments:
+          type: integer
+        dailyRevenue:
+          type: array
+          items:
+            $ref: '#/components/schemas/DailyRevenue'
+
+    DailyRevenue:
+      type: object
+      required: [date, revenue, appointmentCount]
+      properties:
+        date:
+          type: string
+          format: date
+        revenue:
+          type: number
+        appointmentCount:
+          type: integer
+
+    # Subscription
+    Subscription:
+      type: object
+      required: [status, trialEndsAt]
+      properties:
+        status:
+          type: string
+          enum: [trial, active, expired, revoked]
+        trialEndsAt:
+          type: ["string", "null"]
+          format: date-time
+        activeUntil:
+          type: ["string", "null"]
+          format: date-time
+        daysRemaining:
+          type: ["integer", "null"]
+
+    SubscriptionActivation:
+      type: object
+      required: [transactionRef]
+      properties:
+        transactionRef:
+          type: string
+          description: Payment reference number from KCB Paybill
+
+    # Admin
+    AdminBusiness:
+      type: object
+      required: [id, name, ownerId, category, subscriptionStatus, createdAt, appointmentCount, totalRevenue]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        ownerId:
+          type: integer
+        ownerName:
+          type: ["string", "null"]
+        ownerEmail:
+          type: ["string", "null"]
+        category:
+          type: string
+        subscriptionStatus:
+          type: string
+          enum: [trial, active, expired, revoked]
+        trialEndsAt:
+          type: ["string", "null"]
+          format: date-time
+        appointmentCount:
+          type: integer
+        totalRevenue:
+          type: number
+        createdAt:
+          type: string
+          format: date-time
+
+    AdminSubscriptionToggle:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [active, revoked, expired]
+
+    AdminStats:
+      type: object
+      required: [totalBusinesses, activeSubscriptions, trialBusinesses, totalClients, totalAppointments, platformRevenue]
+      properties:
+        totalBusinesses:
+          type: integer
+        activeSubscriptions:
+          type: integer
+        trialBusinesses:
+          type: integer
+        expiredSubscriptions:
+          type: integer
+        totalClients:
+          type: integer
+        totalAppointments:
+          type: integer
+        platformRevenue:
+          type: number

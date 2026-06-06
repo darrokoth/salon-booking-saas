@@ -1,0 +1,43 @@
+Role & Objective:
+You are an expert full-stack developer. Please build a complete, functional multi-tenant SaaS application for service-based businesses (like salons and barbershops) to manage appointments, inventory, and client communications.
+
+Tech Stack:
+Python, Flask, SQLAlchemy (SQLite for now), HTML/CSS/JS (use Bootstrap for clean, responsive UI), and WebSockets (Flask-SocketIO) for real-time chat.
+
+Core User Roles & Authentication:
+Implement a secure login/registration system with three distinct roles: Admin, Business Owner, and Client.
+
+1. Business Owner Portal:
+
+Onboarding: 7-day free trial upon registration. After 7 days, lock access behind a payment wall requiring a subscription of KES 800/month (Payment instructions displayed on screen: Pay via KCB Paybill 522533, Account Number 1331698758).
+
+Profile Setup: Ability to set Business Name, Appointment Hours (start/end time), and contact information.
+
+Service & Product Management: Add/edit services offered. Add/edit products sold, including uploading product images. Include a quick toggle button next to products to mark them as "Out of Stock."
+
+Dashboard & Analytics: A sales column that calculates daily revenue. When an appointment is marked "Successfully Delivered," the service price should automatically be added to the day's sales total.
+
+Client Interaction: A built-in chat interface to talk directly with clients.
+
+Marketing: A "Share" button on the dashboard that automatically generates a unique, direct link to their specific business booking page to send to clients.
+
+Support: A static footer displaying a support phone number so they can reach me if they have issues.
+
+2. Client Portal:
+
+Onboarding: When registering as a client, the first page should prompt them to select which service category they are looking for, displaying registered businesses as options. (Alternatively, they arrive via a direct link from a Business Owner).
+
+Booking: A clear calendar/time-slot interface to book appointments based on the business's operating hours.
+
+Interaction: A chat box to communicate with the business owner before or after the appointment.
+
+Reviews: A dedicated section on their dashboard to leave a review and rating for the business after an appointment is completed.
+
+3. Master Admin Portal (For Me):
+
+A centralized dashboard to manage the entire platform.
+
+Features: View all registered businesses, a button to "Revoke Active Subscription" (forcing them back to the payment page), and a button to "Remove Business" entirely from the platform.
+
+Key Instructions for the Agent:
+Please ensure the database relationships are set up correctly (Clients tied to Appointments, Appointments tied to Businesses). Focus on a clean, intuitive user interface and make sure the routing between the three different dashboards is secure and bug-free. Please generate the complete foundational code, including templates and models.
